@@ -9,15 +9,12 @@ set(NORDIC_SDK_PATH /Users/an.bui-thien/Downloads/nRF5_SDK_15.3.0_59ac345)
 target_include_directories(app PRIVATE 
     src 
     src/systemtask 
-    src/components/datetime 
-    src/components/fs 
-    src/components/settings
-    src/components/datetime
-    src/components/firmwarevalidator
-    src/systemtask
-    src/displayapp 
-    src/drivers
-    src/littlefs
+    src/buttonhandler
+    src/touchhandler
+    src/components
+    src/displayapp
+    src/utility
+    src/displayapp/screens
     ${NORDIC_SDK_PATH}/modules/nrfx/drivers/include
     ${NORDIC_SDK_PATH}/modules/nrfx/hal
     ${NORDIC_SDK_PATH}/components/libraries/util
@@ -28,18 +25,11 @@ target_include_directories(app PRIVATE
 
 
 target_sources(app PRIVATE
-    src/main_testing.cpp
-    src/drivers/SpiMaster.cpp
-    src/drivers/Spi.cpp
-    src/drivers/St7789.cpp
-    src/drivers/SpiNorFLash.cpp
-    src/drivers/TwiMaster.cpp
-    src/components/fs/FS.cpp
-    src/littlefs/lfs.c
-    src/components/settings/Settings.cpp
-    src/components/datetime/DateTimeController.cpp
-    src/components/firmwarevalidator/FirmwareValidator.cpp
-    src/displayapp/DisplayApp.cpp
-    src/displayapp/LittleVgl.cpp
+    src/main.cpp
     src/systemtask/SystemTask.cpp
+    src/buttonhandler/ButtonHandler.cpp
+    # src/components/settings/Settings.cpp
+    src/displayapp/DisplayApp.cpp
+    src/displayapp/screens/Error.cpp
+    src/displayapp/screens/WatchFaceDigital.cpp
 )
