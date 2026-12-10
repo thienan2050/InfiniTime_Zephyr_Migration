@@ -33,7 +33,7 @@ namespace Pinetime {
         ScreenList& operator=(ScreenList&&) = delete;
 
         ~ScreenList() override {
-         //Replace by Zephyr OS:  lv_obj_clean(lv_scr_act());
+          lv_obj_clean(lv_scr_act());
         }
 
         bool OnTouchEvent(TouchEvents event) override {

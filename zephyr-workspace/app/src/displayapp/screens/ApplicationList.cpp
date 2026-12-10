@@ -17,22 +17,24 @@ auto ApplicationList::CreateScreenList() const {
   return screens;
 }
 
-ApplicationList::ApplicationList(DisplayApp* app,
-                                 Pinetime::Controllers::Settings& settingsController,
-                                 const Pinetime::Controllers::Battery& batteryController,
-                                 const Pinetime::Controllers::Ble& bleController,
-                                 const Pinetime::Controllers::AlarmController& alarmController,
-                                 Controllers::DateTime& dateTimeController,
-                                 Pinetime::Controllers::FS& filesystem,
-                                 std::array<Tile::Applications, UserAppTypes::Count>&& apps)
+ApplicationList::ApplicationList(
+                                //  DisplayApp* app,
+                                //  Pinetime::Controllers::Settings& settingsController,
+                                //  const Pinetime::Controllers::Battery& batteryController,
+                                //  const Pinetime::Controllers::Ble& bleController,
+                                //  const Pinetime::Controllers::AlarmController& alarmController,
+                                //  Controllers::DateTime& dateTimeController,
+                                //  Pinetime::Controllers::FS& filesystem,
+                                //  std::array<Tile::Applications, UserAppTypes::Count>&& apps
+                                )
   : app {app},
-    settingsController {settingsController},
-    batteryController {batteryController},
-    bleController {bleController},
-    alarmController {alarmController},
-    dateTimeController {dateTimeController},
-    filesystem {filesystem},
-    apps {std::move(apps)},
+    // settingsController {settingsController},
+    // batteryController {batteryController},
+    // bleController {bleController},
+    // alarmController {alarmController},
+    // dateTimeController {dateTimeController},
+    // filesystem {filesystem},
+    // apps {std::move(apps)},
     screens {app, settingsController.GetAppMenu(), CreateScreenList(), Screens::ScreenListModes::UpDown} {
 }
 

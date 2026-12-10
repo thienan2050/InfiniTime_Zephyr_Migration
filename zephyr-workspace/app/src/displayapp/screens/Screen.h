@@ -19,7 +19,7 @@ namespace Pinetime {
 
         virtual ~Screen() = default;
 
-         //Replace by Zephyr OS: static void RefreshTaskCallback(lv_task_t* task);
+        // static void RefreshTaskCallback(lv_task_t* task);
 
         bool IsRunning() const {
           return running;

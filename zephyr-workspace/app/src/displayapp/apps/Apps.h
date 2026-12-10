@@ -7,49 +7,50 @@ namespace Pinetime {
     enum class Apps : uint8_t {
       None,
       Launcher,
-      // Clock,
-      // SysInfo,
-      // FirmwareUpdate,
-      // FirmwareValidation,
-      // NotificationsPreview,
-      // Notifications,
-      // Timer,
-      // Alarm,
-      // FlashLight,
-      // BatteryInfo,
-      // Music,
-      // Paint,
-      // Paddle,
-      // Twos,
-      // HeartRate,
-      // Navigation,
-      // StopWatch,
-      // Metronome,
-      // Motion,
-      // Calculator,
-      // Steps,
-      // Dice,
-      // Weather,
-      // PassKey,
-      // QuickSettings,
+      Clock,
+      SysInfo,
+      FirmwareUpdate,
+      FirmwareValidation,
+      NotificationsPreview,
+      Notifications,
+      Timer,
+      Alarm,
+      FlashLight,
+      BatteryInfo,
+      Music,
+      Paint,
+      Paddle,
+      Twos,
+      HeartRate,
+      Navigation,
+      StopWatch,
+      Metronome,
+      Motion,
+      Calculator,
+      Steps,
+      Dice,
+      Weather,
+      PassKey,
+      QuickSettings,
       Settings,
-      // SettingWatchFace,
-      // SettingTimeFormat,
-      // SettingWeatherFormat,
-      // SettingDisplay,
-      // SettingWakeUp,
-      // SettingSteps,
-      // SettingSetDateTime,
-      // SettingChimes,
-      // SettingShakeThreshold,
-      // SettingBluetooth,
-      // MyApp,
+      SettingWatchFace,
+      SettingTimeFormat,
+      SettingWeatherFormat,
+      SettingHeartRate,
+      SettingDisplay,
+      SettingWakeUp,
+      SettingSteps,
+      SettingSetDateTime,
+      SettingChimes,
+      SettingShakeThreshold,
+      SettingBluetooth,
+      SettingOTA,
       Error
     };
 
     enum class WatchFace : uint8_t {
-      // Digital,
-      Analog,
+      Digital,
+      // Analog,
       // PineTimeStyle,
       // Terminal,
       // Infineat,
@@ -68,15 +69,15 @@ namespace Pinetime {
       static constexpr size_t Count = sizeof...(As);
     };
 
-    //using UserAppTypes = TypeList<Apps::MyApp, Apps::StopWatch, Apps::Alarm, Apps::Timer, Apps::Steps, Apps::HeartRate, Apps::Music, Apps::Paint, Apps::Paddle, Apps::Twos, Apps::Dice, Apps::Metronome, Apps::Navigation, Apps::Calculator, Apps::Weather>;
+    // using UserAppTypes = TypeList<Apps::StopWatch, Apps::Alarm, Apps::Timer, Apps::Steps, Apps::HeartRate, Apps::Music, Apps::Paint, Apps::Paddle, Apps::Twos, Apps::Dice, Apps::Metronome, Apps::Navigation, Apps::Calculator, Apps::Weather>;
     using UserAppTypes = TypeList<>;
     template <WatchFace... Ws>
     struct WatchFaceTypeList {
       static constexpr size_t Count = sizeof...(Ws);
     };
 
-    //using UserWatchFaceTypes = WatchFaceTypeList<WatchFace::Digital, WatchFace::Analog, WatchFace::PineTimeStyle, WatchFace::Terminal, WatchFace::Infineat, WatchFace::CasioStyleG7710, WatchFace::PrideFlag>;
-    using UserWatchFaceTypes = WatchFaceTypeList<WatchFace::Analog>;
+    using UserWatchFaceTypes = WatchFaceTypeList<WatchFace::Digital>;
+
     static_assert(UserWatchFaceTypes::Count >= 1);
   }
 }

@@ -1,221 +1,228 @@
 /*
- * Copyright (c) 2018 Jan Van Winkel <jan.van_winkel@dxplore.eu>
+ * Copyright (c) 2026 Bui Thien An
  *
  * SPDX-License-Identifier: Apache-2.0
  */
 
+/* Zephyr headers */
 #include <zephyr/device.h>
 #include <zephyr/devicetree.h>
 #include <zephyr/drivers/display.h>
 #include <zephyr/drivers/gpio.h>
-#include <lvgl.h>
-#include <stdio.h>
-#include <string.h>
 #include <zephyr/kernel.h>
-#include <lvgl_input_device.h>
-#include <zephyr/drivers/gpio.h>
-
-#define LOG_LEVEL CONFIG_LOG_DEFAULT_LEVEL
+#include <zephyr/linker/sections.h>
 #include <zephyr/logging/log.h>
-LOG_MODULE_REGISTER(app);
+#include <zephyr/sys/printk.h>
 
+/* C++ headers */
+#include <chrono>
+#include <cstdint>
+#include <cstdio>
+#include <cstring>
 
+#include "systemtask/Messages.h"
+// #include "components/battery/BatteryController.h"
+// #include "components/ble/BleController.h"
+// #include "components/ble/NotificationManager.h"
+// #include "components/brightness/BrightnessController.h"
+// #include "components/motor/MotorController.h"
+// #include "components/datetime/DateTimeController.h"
+// #include "components/heartrate/HeartRateController.h"
+// #include "components/stopwatch/StopWatchController.h"
+// #include "components/fs/FS.h"
+// #include "drivers/Spi.h"
+// #include "drivers/SpiMaster.h"
+// #include "drivers/SpiNorFlash.h"
+// #include "drivers/St7789.h"
+// #include "drivers/TwiMaster.h"
+// #include "drivers/Cst816s.h"
+// #include "drivers/PinMap.h"
+#include "systemtask/SystemTask.h"
+// #include "touchhandler/TouchHandler.h"
+#include "buttonhandler/ButtonHandler.h"
 
+LOG_MODULE_REGISTER(app, CONFIG_LOG_DEFAULT_LEVEL);
 
-static uint32_t count;
-#define BACKLIGHT_LOW_NODE DT_ALIAS(backlightlow)
-#define BACKLIGHT_MID_NODE DT_ALIAS(backlightmid)
-#define BACKLIGHT_HIGH_NODE DT_ALIAS(backlighthigh)
+__noinit uint32_t NoInit_MagicWord;
+__noinit std::chrono::time_point<std::chrono::system_clock, std::chrono::nanoseconds> NoInit_BackUpTime;
 
-const struct gpio_dt_spec bl_low = GPIO_DT_SPEC_GET(BACKLIGHT_LOW_NODE, gpios);
-const struct gpio_dt_spec bl_mid = GPIO_DT_SPEC_GET(BACKLIGHT_MID_NODE, gpios);
-const struct gpio_dt_spec bl_high = GPIO_DT_SPEC_GET(BACKLIGHT_HIGH_NODE, gpios);
+static const struct gpio_dt_spec touchLCD_IO = GPIO_DT_SPEC_GET(DT_NODELABEL(lcdtouch_dts), gpios);
+static const struct gpio_dt_spec charger_IO = GPIO_DT_SPEC_GET(DT_NODELABEL(chargerdetect_dts), gpios);
+static const struct gpio_dt_spec homeButton_IO = GPIO_DT_SPEC_GET(DT_NODELABEL(homebutton_dts), gpios);
+static const struct gpio_dt_spec homeButtonEnable_IO = GPIO_DT_SPEC_GET(DT_NODELABEL(homebuttonenable_dts), gpios);
 
-#ifdef CONFIG_GPIO
-static struct gpio_dt_spec button_gpio =
-        GPIO_DT_SPEC_GET_OR(DT_ALIAS(sw0), gpios, {0});
-static struct gpio_callback button_callback;
+static struct gpio_callback touchLCD_cb_data;
+static struct gpio_callback chargeDC_cb_data;
+static struct gpio_callback homeButton_cb_data;
 
-static void button_isr_callback(const struct device *port,
-                struct gpio_callback *cb,
-                uint32_t pins)
+/*static APIs - Timer expiry for ISR*/
+static void powerPresentTimerExpiry(struct k_timer *timer);
+static void homeButtonTimerExpiry(struct k_timer *timer);
+Pinetime::Applications::DisplayApp displayApp{
+                                            //   lcd,
+                                            //   touchPanel,
+                                            //   batteryController,
+                                            //   bleController,
+                                            //   dateTimeController,
+                                            //   watchdog,
+                                            //   notificationManager,
+                                            //   heartRateController,
+                                            //   settingsController,
+                                            //   motorController,
+                                            //   motionController,
+                                            //   stopWatchController,
+                                            //   alarmController,
+                                            //   brightnessController,
+                                            //   touchHandler,
+                                            //   fs,
+                                            //   spiNorFlash
+};
+static Pinetime::Controllers::ButtonHandler buttonHandler;
+
+Pinetime::System::SystemTask systemTask(displayApp,buttonHandler);
+
+/*Timer for power charger and home button*/
+K_TIMER_DEFINE(powerPresentTimer, powerPresentTimerExpiry, NULL);
+K_TIMER_DEFINE(btn_debounce_timer, homeButtonTimerExpiry, NULL);
+
+/*After debounce time, this function is called*/
+static void powerPresentTimerExpiry(struct k_timer *timer)
 {
-    ARG_UNUSED(port);
+    ARG_UNUSED(timer);
+    if (gpio_pin_get_dt(&charger_IO) >= 0)
+    {
+        systemTask.PushMessage(Pinetime::System::Messages::OnChargingEvent);
+    }
+}
+
+/*After debounce time, this function is called*/
+static void homeButtonTimerExpiry(struct k_timer *timer)
+{
+    ARG_UNUSED(timer);
+    if (gpio_pin_get_dt(&homeButton_IO) >= 0)
+    {
+        if(gpio_pin_get_dt(&homeButton_IO) == 0) {
+            systemTask.IsInactive = false;
+        }
+        systemTask.PushMessage(Pinetime::System::Messages::HandleButtonEvent);
+    }
+}
+
+/*No need to debounce for cst816s*/
+static void touchLCD_isr(const struct device *dev, struct gpio_callback *cb, uint32_t pins)
+{
+    ARG_UNUSED(dev);
+    ARG_UNUSED(cb);
+    ARG_UNUSED(pins);
+    systemTask.PushMessage(Pinetime::System::Messages::OnTouchEvent);
+}
+
+/*Handler ISR for power present*/
+static void chargeDC_isr(const struct device *dev, struct gpio_callback *cb, uint32_t pins)
+{
+    ARG_UNUSED(dev);
     ARG_UNUSED(cb);
     ARG_UNUSED(pins);
 
-    count = 0;
-}
-#endif /* CONFIG_GPIO */
-
-#ifdef CONFIG_LV_Z_ENCODER_INPUT
-static const struct device *lvgl_encoder =
-    DEVICE_DT_GET(DT_COMPAT_GET_ANY_STATUS_OKAY(zephyr_lvgl_encoder_input));
-#endif /* CONFIG_LV_Z_ENCODER_INPUT */
-
-static void lv_btn_click_callback(lv_event_t *e)
-{
-    ARG_UNUSED(e);
-
-    count = 0;
+    /*Check power present after 30ms to get rid of debounce*/
+    k_timer_start(&powerPresentTimer, K_MSEC(30), K_NO_WAIT);
 }
 
-static int set_backlight_on(void)
+/*Handler ISR for home button ISR*/
+static void homeButton_isr(const struct device *dev, struct gpio_callback *cb, uint32_t pins)
 {
-#if defined(CONFIG_BACKLIGHT_FIRMWARE)
+    ARG_UNUSED(dev);
+    ARG_UNUSED(cb);
+    ARG_UNUSED(pins);
+    k_timer_start(&btn_debounce_timer, K_MSEC(10), K_NO_WAIT);
+}
 
-    #define BACKLIGHT_GPIO_DEV  DT_PHANDLE_BY_IDX(DT_ALIAS(backlight), gpios, 0)
-    #define BACKLIGHT_PIN       DT_GPIO_PIN(DT_ALIAS(backlight), gpios)
-    #define BACKLIGHT_FLAGS     DT_GPIO_FLAGS(DT_ALIAS(backlight), gpios)
+int init_gpio_interrupts(void)
+{
+    int ret;
 
-    static const struct device * gpio;
-
-    LOG_INF("Backlight firmware configured");
-
-    gpio = DEVICE_DT_GET(BACKLIGHT_GPIO_DEV);
-    if (!gpio) {
-        return -1;
+    if (!gpio_is_ready_dt(&touchLCD_IO) || !gpio_is_ready_dt(&charger_IO) || !gpio_is_ready_dt(&homeButton_IO) || !gpio_is_ready_dt(&homeButtonEnable_IO))
+    {
+        return -ENODEV;
     }
 
-    gpio_pin_configure(gpio, BACKLIGHT_PIN, GPIO_OUTPUT);
-    gpio_pin_set(gpio, BACKLIGHT_PIN, 1);
+    ret = gpio_pin_configure_dt(&touchLCD_IO, GPIO_INPUT);
+    if (ret < 0)
+    {
+        return ret;
+    }
+
+    ret = gpio_pin_configure_dt(&charger_IO, GPIO_INPUT);
+    if (ret < 0)
+    {
+        return ret;
+    }
+
+    ret = gpio_pin_configure_dt(&homeButtonEnable_IO, GPIO_OUTPUT);
+    if (ret < 0)
+    {
+        return ret;
+    }
+    ret = gpio_pin_set_dt(&homeButtonEnable_IO, 1);
+    if (ret < 0)
+    {
+        return ret;
+    }
+
+    ret = gpio_pin_configure_dt(&homeButton_IO, GPIO_INPUT);
+    if (ret < 0)
+    {
+        return ret;
+    }
+
+    gpio_init_callback(&touchLCD_cb_data, touchLCD_isr, BIT(touchLCD_IO.pin));
+    ret = gpio_add_callback(touchLCD_IO.port, &touchLCD_cb_data);
+    if (ret < 0)
+    {
+        return ret;
+    }
+    ret = gpio_pin_interrupt_configure_dt(&touchLCD_IO, GPIO_INT_EDGE_TO_ACTIVE);
+    if (ret < 0)
+    {
+        return ret;
+    }
+
+    gpio_init_callback(&chargeDC_cb_data, chargeDC_isr, BIT(charger_IO.pin));
+    ret = gpio_add_callback(charger_IO.port, &chargeDC_cb_data);
+    if (ret < 0)
+    {
+        return ret;
+    }
+    ret = gpio_pin_interrupt_configure_dt(&charger_IO, GPIO_INT_EDGE_BOTH);
+    if (ret < 0)
+    {
+        return ret;
+    }
+
+    gpio_init_callback(&homeButton_cb_data, homeButton_isr, BIT(homeButton_IO.pin));
+    ret = gpio_add_callback(homeButton_IO.port, &homeButton_cb_data);
+    if (ret < 0)
+    {
+        return ret;
+    }
+    ret = gpio_pin_interrupt_configure_dt(&homeButton_IO, GPIO_INT_EDGE_BOTH);
+    if (ret < 0)
+    {
+        return ret;
+    }
 
     return 0;
-
-#elif defined(CONFIG_BACKLIGHT_MANUAL)
-
-    LOG_INF("Backlight manually configured");
-    return 0;
-
-#else
-
-    LOG_ERR("Set Backlight configuration method");
-    return 0   ;
-
-#endif
 }
 
 int main(void)
 {
-    char count_str[11] = {0};
-    const struct device *display_dev;
-    lv_obj_t *hello_world_label;
-    lv_obj_t *count_label;
-
-    LOG_INF("main: start");
-
-    display_dev = DEVICE_DT_GET(DT_CHOSEN(zephyr_display));
-    if (!device_is_ready(display_dev)) {
-        LOG_ERR("Device not ready, aborting");
+    int ret = init_gpio_interrupts();
+    if (ret < 0) {
+        printk("init_gpio_interrupts failed: %d\n", ret);
         return 0;
     }
-
-    if (set_backlight_on() < 0) {
-        LOG_ERR("Backlight failure: aborting");
-        return 0;
-    }
-
-#ifdef CONFIG_GPIO
-    if (gpio_is_ready_dt(&button_gpio)) {
-        int err;
-
-        err = gpio_pin_configure_dt(&button_gpio, GPIO_INPUT);
-        if (err) {
-            LOG_ERR("failed to configure button gpio: %d", err);
-            return 0;
-        }
-
-        gpio_init_callback(&button_callback, button_isr_callback,
-                   BIT(button_gpio.pin));
-
-        err = gpio_add_callback(button_gpio.port, &button_callback);
-        if (err) {
-            LOG_ERR("failed to add button callback: %d", err);
-            return 0;
-        }
-
-        err = gpio_pin_interrupt_configure_dt(&button_gpio,
-                              GPIO_INT_EDGE_TO_ACTIVE);
-        if (err) {
-            LOG_ERR("failed to enable button callback: %d", err);
-            return 0;
-        }
-    }
-#endif /* CONFIG_GPIO */
-
-#ifdef CONFIG_LV_Z_ENCODER_INPUT
-    lv_obj_t *arc;
-    lv_group_t *arc_group;
-
-    arc = lv_arc_create(lv_scr_act());
-    lv_obj_align(arc, LV_ALIGN_CENTER, 0, 0);
-    lv_obj_set_size(arc, 150, 150);
-
-    arc_group = lv_group_create();
-    lv_group_add_obj(arc_group, arc);
-    lv_indev_set_group(lvgl_input_get_indev(lvgl_encoder), arc_group);
-#endif /* CONFIG_LV_Z_ENCODER_INPUT */
-
-    if (IS_ENABLED(CONFIG_LV_Z_POINTER_KSCAN) || IS_ENABLED(CONFIG_LV_Z_POINTER_INPUT)) {
-        lv_obj_t *hello_world_button;
-
-        hello_world_button = lv_btn_create(lv_scr_act());
-        lv_obj_align(hello_world_button, LV_ALIGN_CENTER, 0, 0);
-        lv_obj_add_event_cb(hello_world_button, lv_btn_click_callback, LV_EVENT_CLICKED,
-                        NULL);
-        hello_world_label = lv_label_create(hello_world_button);
-    } else {
-        hello_world_label = lv_label_create(lv_scr_act());
-    }
-
-    lv_label_set_text(hello_world_label, "Di Mat (Di Max)");
-    lv_obj_align(hello_world_label, LV_ALIGN_CENTER, 0, 0);
     
-
-    count_label = lv_label_create(lv_scr_act());
-    lv_obj_align(count_label, LV_ALIGN_BOTTOM_MID, 0, 0);
-
-    lv_task_handler();
-    display_blanking_off(display_dev);
-    gpio_pin_configure_dt(&bl_low, GPIO_OUTPUT_ACTIVE);  // Bật P0.14
-    gpio_pin_configure_dt(&bl_mid, GPIO_OUTPUT_ACTIVE);  // Tắt P0.22
-    gpio_pin_configure_dt(&bl_high, GPIO_OUTPUT_ACTIVE); // Tắt P0.23
-    gpio_pin_set_dt(&bl_low, 1);
-    gpio_pin_set_dt(&bl_mid, 1);
-    gpio_pin_set_dt(&bl_high, 1);
-    while (1) {
-        if ((count % 100) == 0U) {
-            sprintf(count_str, "%d", count/100U);
-            lv_label_set_text(count_label, count_str);
-        }
-        lv_task_handler();
-        ++count;
-        k_sleep(K_MSEC(10));
-    }
+    printk("GPIO interrupts & ButtonHandler ready\n");
+    systemTask.Start();
+    return 0;
 }
-
-
-
-
-// #include <zephyr/kernel.h>
-// #include <zephyr/logging/log.h>
-// #include <zephyr/device.h>
-// #include <zephyr/drivers/spi.h>
-// #include <zephyr/drivers/gpio.h>
-
-// #define BACKLIGHT_LOW_NODE DT_ALIAS(backlightlow)
-// #define BACKLIGHT_MID_NODE DT_ALIAS(backlightmid)
-// #define BACKLIGHT_HIGH_NODE DT_ALIAS(backlighthigh)
-
-// const struct gpio_dt_spec bl_low = GPIO_DT_SPEC_GET(BACKLIGHT_LOW_NODE, gpios);
-// const struct gpio_dt_spec bl_mid = GPIO_DT_SPEC_GET(BACKLIGHT_MID_NODE, gpios);
-// const struct gpio_dt_spec bl_high = GPIO_DT_SPEC_GET(BACKLIGHT_HIGH_NODE, gpios);
-
-// int main(void)
-// {
-//     printk("Hello, world!\n");
-//     gpio_pin_configure_dt(&bl_low, GPIO_OUTPUT_ACTIVE);  // Bật P0.14
-//     gpio_pin_configure_dt(&bl_mid, GPIO_OUTPUT_ACTIVE);  // Tắt P0.22
-//     gpio_pin_configure_dt(&bl_high, GPIO_OUTPUT_ACTIVE); // Tắt P0.23
-//     gpio_pin_set_dt(&bl_low, 1);
-// }

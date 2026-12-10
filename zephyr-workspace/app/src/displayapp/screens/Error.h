@@ -2,7 +2,7 @@
 
 #include "displayapp/screens/Screen.h"
 #include "BootErrors.h"
-#include <lvgl/lvgl.h>
+#include <lvgl.h>
 
 namespace Pinetime {
   namespace Applications {
@@ -13,6 +13,7 @@ namespace Pinetime {
         ~Error() override;
 
         void ButtonEventHandler();
+        
 
       private:
         lv_obj_t* btnOk;

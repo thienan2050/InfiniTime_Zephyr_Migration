@@ -7,19 +7,46 @@
 // #include "components/ble/BleController.h"
 // #include "displayapp/TouchEvents.h"
 // #include "drivers/Cst816s.h"
-#include "drivers/St7789.h"
+// #include "drivers/St7789.h"
 // #include "drivers/InternalFlash.h"
-#include "drivers/SpiMaster.h"
+// #include "drivers/SpiMaster.h"
 // #include "drivers/SpiNorFlash.h"
-#include "drivers/TwiMaster.h"
+// #include "drivers/TwiMaster.h"
 // #include "drivers/Hrs3300.h"
 // #include "drivers/PinMap.h"
 #include "main.h"
+#include <zephyr/drivers/gpio.h>
 // #include "BootErrors.h"
 
 // #include <memory>
 
 using namespace Pinetime::System;
+
+namespace {
+  constexpr size_t systemTaskStartStackSize = 1024;
+  K_THREAD_STACK_DEFINE(systemTaskStartStack, systemTaskStartStackSize);
+}
+
+// Tạm đặt ngay trên đầu SystemTask.cpp để bypass compile (nhớ xóa khi nối DisplayApp thật)
+// namespace Pinetime::Applications::Display {
+//   enum class Messages {
+//     ButtonPushed,
+//     ButtonDoubleClicked,
+//     ButtonLongPressed,
+//     ButtonLongerPressed,
+//     GoToRunning,
+//     GoToSleep
+//   };
+
+//   struct DummyDisplayApp {
+//     void PushMessage(Messages) {}
+//   };
+// } // namespace Pinetime::Applications::Display
+
+// namespace {
+//   Pinetime::Applications::Display::DummyDisplayApp displayApp;
+// }
+
 
 // namespace {
 //   inline bool in_isr() {
@@ -33,47 +60,49 @@ using namespace Pinetime::System;
 //   // sysTask->PushMessage(Pinetime::System::Messages::MeasureBatteryTimerExpired);
 // }
 
-SystemTask::SystemTask(Drivers::SpiMaster& spi,
+SystemTask::SystemTask(
+                      // Drivers::SpiMaster& spi,
                        //Pinetime::Drivers::SpiNorFlash& spiNorFlash,
-                       Drivers::TwiMaster& twiMaster,
+                      //  Drivers::TwiMaster& twiMaster,
                        //Drivers::Cst816S& touchPanel,
                        //Controllers::Battery& batteryController,
                        //Controllers::Ble& bleController,
-                       Controllers::DateTime& dateTimeController,
+                      //  Controllers::DateTime& dateTimeController,
                        //Controllers::AlarmController& alarmController,
                        //Drivers::Watchdog& watchdog,
                        //Pinetime::Controllers::NotificationManager& notificationManager,
                        //Pinetime::Drivers::Hrs3300& heartRateSensor,
                        //Pinetime::Controllers::MotionController& motionController,
                        //Pinetime::Drivers::Bma421& motionSensor,
-                       Controllers::Settings& settingsController,
+                      //  Controllers::Settings& settingsController,
                        //Pinetime::Controllers::HeartRateController& heartRateController,
-                       Pinetime::Applications::DisplayApp& displayApp
+                       Pinetime::Applications::DisplayApp& displayApp,
                        //Pinetime::Applications::HeartRateTask& heartRateApp,
                        //Pinetime::Controllers::FS& fs,
                        //Pinetime::Controllers::TouchHandler& touchHandler,
-                       //Pinetime::Controllers::ButtonHandler& buttonHandler
+                       Pinetime::Controllers::ButtonHandler& buttonHandler
                        )
-  : spi {spi},
+  : 
+    // spi {spi},
     // spiNorFlash {spiNorFlash},
-    twiMaster {twiMaster},
+    // twiMaster {twiMaster},
     // touchPanel {touchPanel},
     //batteryController {batteryController},
     // bleController {bleController},
-    dateTimeController {dateTimeController},
+    // dateTimeController {dateTimeController},
     //alarmController {alarmController},
     // watchdog {watchdog},
     // notificationManager {notificationManager},
     // heartRateSensor {heartRateSensor},
     // motionSensor {motionSensor},
-    settingsController {settingsController},
+    // settingsController {settingsController},
     // heartRateController {heartRateController},
     // motionController {motionController},
-    displayApp {displayApp}
+    displayApp {displayApp},
     // heartRateApp(heartRateApp),
     // fs {fs},
     // touchHandler {touchHandler},
-    // buttonHandler {buttonHandler}
+    buttonHandler {buttonHandler}
 //     nimbleController(*this,
 //                      bleController,
 //                      dateTimeController,
@@ -87,30 +116,69 @@ SystemTask::SystemTask(Drivers::SpiMaster& spi,
   {
 }
 
+// static const char *button_action_str(Pinetime::Controllers::ButtonActions action)
+// {
+//     using Pinetime::Controllers::ButtonActions;
+//     switch (action)
+//     {
+//     case ButtonActions::Click:
+//         return "Click";
+//     case ButtonActions::DoubleClick:
+//         return "DoubleClick";
+//     case ButtonActions::LongPress:
+//         return "LongPress";
+//     case ButtonActions::LongerPress:
+//         return "LongerPress";
+//     case ButtonActions::None:
+//     default:
+//         return nullptr;
+//     }
+// }
+
 void SystemTask::Start() {
   // systemTasksMsgQueue = xQueueCreate(10, 1);
   // if (pdPASS != xTaskCreate(SystemTask::Process, "MAIN", 350, this, 1, &taskHandle)) {
   //   APP_ERROR_HANDLER(NRF_ERROR_NO_MEM);
   // }
+  k_msgq_init(&systemTasksMsgQueue, 
+    reinterpret_cast<char*>(systemTasksMsgBuffer), 
+    sizeof(Pinetime::System::Messages), 
+    systemTasksMsgQueueLen);
+
+  k_tid_t systemTaskStartThreadID = k_thread_create(&systemTaskStartThread, 
+                                                    systemTaskStartStack, 
+                                                    K_THREAD_STACK_SIZEOF(systemTaskStartStack), 
+                                                    SystemTask::Process, 
+                                                    this,
+                                                    nullptr, 
+                                                    nullptr, 
+                                                    1, 
+                                                    0, 
+                                                    K_NO_WAIT);
+
+  if (systemTaskStartThreadID == nullptr) {
+    __ASSERT(false, "Failed to create Process thread\n");
+  }
 }
 
-void SystemTask::Process(void* instance) {
+void SystemTask::Process(void* instance, void* noUsedParam1, void* noUsedParam2) {
   auto* app = static_cast<SystemTask*>(instance);
-  // NRF_LOG_INFO("systemtask task started!");
+  printk("systemTask task started!\n");
   app->Work();
 }
 
 void SystemTask::Work() {
+  printk("SystemTask::Work() started!\n");
   BootErrors bootError = BootErrors::None;
 
   // watchdog.Setup(7, Drivers::Watchdog::SleepBehaviour::Run, Drivers::Watchdog::HaltBehaviour::Pause);
   // watchdog.Start();
 //  NRF_LOG_INFO("Last reset reason : %s", Pinetime::Drivers::ResetReasonToString(watchdog.GetResetReason()));
-  if (!nrfx_gpiote_is_init()) {
-    nrfx_gpiote_init();
-  }
+  // if (!nrfx_gpiote_is_init()) {
+  //   nrfx_gpiote_init();
+  // }
 
-  spi.Init();
+  // spi.Init();
   //spiNorFlash.Init();
   //spiNorFlash.Wakeup();
 
@@ -118,7 +186,7 @@ void SystemTask::Work() {
 
   //nimbleController.Init();
 
-  twiMaster.Init();
+  // twiMaster.Init();
   /*
    * TODO We disable this warning message until we ensure it won't be displayed
    * on legitimate PineTime equipped with a compatible touch controller.
@@ -128,7 +196,7 @@ void SystemTask::Work() {
   }
    */
   //touchPanel.Init();
-  dateTimeController.Register(this);
+  // dateTimeController.Register(this);
   //batteryController.Register(this);
   //motionSensor.SoftReset();
   //alarmController.Init(this);
@@ -141,7 +209,7 @@ void SystemTask::Work() {
   //motionController.Init(motionSensor.DeviceType());
   //settingsController.Init();
 
-  displayApp.Register(this);
+  // displayApp.Register(this);
   // displayApp.Register(&nimbleController.weather());
   // displayApp.Register(&nimbleController.music());
   // displayApp.Register(&nimbleController.navigation());
@@ -151,7 +219,7 @@ void SystemTask::Work() {
   // heartRateSensor.Disable();
   // heartRateApp.Start();
 
-  //buttonHandler.Init(this);
+  buttonHandler.Init(this);
 
   // // Setup Interrupts
   // nrfx_gpiote_in_config_t pinConfig;
@@ -188,16 +256,17 @@ void SystemTask::Work() {
 #pragma ide diagnostic ignored "EndlessLoop"
   while (true) {
     // vTaskDelay(100);
+    k_msleep(100);
     //UpdateMotion();
-
-    //Messages msg;
-    //if (xQueueReceive(systemTasksMsgQueue, &msg, 100) == pdTRUE) {
-      //switch (msg) {
+    Messages msg;
+    // if (xQueueReceive(systemTasksMsgQueue, &msg, 100) == pdTRUE) {
+    if (k_msgq_get(&systemTasksMsgQueue, &msg, K_MSEC(100)) == 0) {
+      switch (msg) {
         // case Messages::EnableSleeping:
         //   wakeLocksHeld--;
         //   break;
         // case Messages::DisableSleeping:
-        //   GoToRunning();
+        //   GoToRunning();d
         //   wakeLocksHeld++;
         //   break;
         // case Messages::GoToRunning:
@@ -270,25 +339,34 @@ void SystemTask::Work() {
         //     }
         //   }
         //   break;
-        // case Messages::HandleButtonEvent: {
-        //   Controllers::ButtonActions action = Controllers::ButtonActions::None;
-        //   if (nrf_gpio_pin_read(Pinetime::PinMap::Button) == 0) {
-        //     action = buttonHandler.HandleEvent(Controllers::ButtonHandler::Events::Release);
-        //   } else {
-        //     action = buttonHandler.HandleEvent(Controllers::ButtonHandler::Events::Press);
-        //     // This is for faster wakeup, sacrificing special longpress and doubleclick handling while sleeping
-        //     if (IsSleeping()) {
-        //       fastWakeUpDone = true;
-        //       GoToRunning();
-        //       break;
-        //     }
-        //   }
-        //   HandleButtonAction(action);
-        // } break;
-        // case Messages::HandleButtonTimerEvent: {
-        //   auto action = buttonHandler.HandleEvent(Controllers::ButtonHandler::Events::Timer);
-        //   HandleButtonAction(action);
-        // } break;
+        case Messages::HandleButtonEvent: {
+          Controllers::ButtonActions action = Controllers::ButtonActions::None;
+          if(IsInactive == false) {
+            action = buttonHandler.HandleEvent(Controllers::ButtonHandler::Events::Release);
+            IsInactive = true;
+          } else {
+            action = buttonHandler.HandleEvent(Controllers::ButtonHandler::Events::Press);
+            // This is for faster wakeup, sacrificing special longpress and doubleclick handling while sleeping
+            if (IsSleeping()) {
+              fastWakeUpDone = true;
+              // GoToRunning();
+              break;
+            }
+          }
+          HandleButtonAction(action);
+          // const char* action_name = button_action_str(action);
+          //   if (action_name != nullptr) {
+          //       printk("Action: %s\n", action_name);
+          //   }
+        } break;
+        case Messages::HandleButtonTimerEvent: {
+          auto action = buttonHandler.HandleEvent(Controllers::ButtonHandler::Events::Timer);
+          // const char* newaction = button_action_str(action);
+          // if (newaction != nullptr) {
+          //       printk("Action: %s\n", newaction);
+          //   }
+          HandleButtonAction(action);
+        } break;
         // case Messages::OnDisplayTaskSleeping:
         // case Messages::OnDisplayTaskAOD:
         //   // The state was set to GoingToSleep when GoToSleep() was called
@@ -362,10 +440,10 @@ void SystemTask::Work() {
         //     nimbleController.DisableRadio();
         //   }
         //   break;
-        // default:
-        //   break;
-      //}
-   //}
+        default:
+          break;
+      }
+   }
 
     // if (isBleDiscoveryTimerRunning) {
     //   if (bleDiscoveryTimer == 0) {
@@ -387,51 +465,51 @@ void SystemTask::Work() {
 #pragma clang diagnostic pop
 }
 
-// void SystemTask::GoToRunning() {
-//   if (state == SystemTaskState::Running) {
-//     return;
-//   }
-//   if (state == SystemTaskState::Sleeping || state == SystemTaskState::AODSleeping) {
-//     // SPI only switched off when entering Sleeping, not AOD or GoingToSleep
-//     if (state == SystemTaskState::Sleeping) {
-//       spi.Wakeup();
-//     }
+void SystemTask::GoToRunning() {
+  if (state == SystemTaskState::Running) {
+    return;
+  }
+  if (state == SystemTaskState::Sleeping || state == SystemTaskState::AODSleeping) {
+    // SPI only switched off when entering Sleeping, not AOD or GoingToSleep
+    // if (state == SystemTaskState::Sleeping) {
+    //   spi.Wakeup();
+    // }
 
-//     // Double Tap needs the touch screen to be in normal mode
-//     if (!settingsController.isWakeUpModeOn(Pinetime::Controllers::Settings::WakeUpMode::DoubleTap)) {
-//       touchPanel.Wakeup();
-//     }
+    // Double Tap needs the touch screen to be in normal mode
+    // if (!settingsController.isWakeUpModeOn(Pinetime::Controllers::Settings::WakeUpMode::DoubleTap)) {
+    //   touchPanel.Wakeup();
+    // }
 
-//     spiNorFlash.Wakeup();
-//   }
+    // spiNorFlash.Wakeup();
+  }
 
-//   displayApp.PushMessage(Pinetime::Applications::Display::Messages::GoToRunning);
-//   heartRateApp.PushMessage(Pinetime::Applications::HeartRateTask::Messages::WakeUp);
+  displayApp.PushMessage(Pinetime::Applications::Display::Messages::GoToRunning);
+  // heartRateApp.PushMessage(Pinetime::Applications::HeartRateTask::Messages::WakeUp);
 
-//   if (bleController.IsRadioEnabled() && !bleController.IsConnected()) {
-//     nimbleController.RestartFastAdv();
-//   }
+  // if (bleController.IsRadioEnabled() && !bleController.IsConnected()) {
+  //   nimbleController.RestartFastAdv();
+  // }
 
-//   state = SystemTaskState::Running;
-// };
+  state = SystemTaskState::Running;
+};
 
-// void SystemTask::GoToSleep() {
-//   if (IsSleeping()) {
-//     return;
-//   }
-//   if (IsSleepDisabled()) {
-//     return;
-//   }
-//   NRF_LOG_INFO("[systemtask] Going to sleep");
-//   if (settingsController.GetAlwaysOnDisplay()) {
-//     displayApp.PushMessage(Pinetime::Applications::Display::Messages::GoToAOD);
-//   } else {
-//     displayApp.PushMessage(Pinetime::Applications::Display::Messages::GoToSleep);
-//   }
-//   heartRateApp.PushMessage(Pinetime::Applications::HeartRateTask::Messages::GoToSleep);
+void SystemTask::GoToSleep() {
+  if (IsSleeping()) {
+    return;
+  }
+  if (IsSleepDisabled()) {
+    return;
+  }
+  printk("[systemtask] Going to sleep");
+  // if (settingsController.GetAlwaysOnDisplay()) {
+  //   displayApp.PushMessage(Pinetime::Applications::Display::Messages::GoToAOD);
+  // } else {
+    displayApp.PushMessage(Pinetime::Applications::Display::Messages::GoToSleep);
+  // }
+  // heartRateApp.PushMessage(Pinetime::Applications::HeartRateTask::Messages::GoToSleep);
 
-//   state = SystemTaskState::GoingToSleep;
-// };
+  state = SystemTaskState::GoingToSleep;
+};
 
 // void SystemTask::UpdateMotion() {
 //   // Only consider disabling motion updates specifically in the Sleeping state
@@ -465,44 +543,46 @@ void SystemTask::Work() {
 //   }
 // }
 
-// void SystemTask::HandleButtonAction(Controllers::ButtonActions action) {
-//   if (IsSleeping()) {
-//     return;
-//   }
+void SystemTask::HandleButtonAction(Controllers::ButtonActions action) {
+  if (IsSleeping()) {
+    return;
+  }
 
-//   displayApp.PushMessage(Pinetime::Applications::Display::Messages::NotifyDeviceActivity);
+  displayApp.PushMessage(Pinetime::Applications::Display::Messages::NotifyDeviceActivity);
 
-//   using Actions = Controllers::ButtonActions;
+  using Actions = Controllers::ButtonActions;
 
-//   switch (action) {
-//     case Actions::Click:
-//       // If the first action after fast wakeup is a click, it should be ignored.
-//       if (!fastWakeUpDone) {
-//         displayApp.PushMessage(Applications::Display::Messages::ButtonPushed);
-//       }
-//       break;
-//     case Actions::DoubleClick:
-//       displayApp.PushMessage(Applications::Display::Messages::ButtonDoubleClicked);
-//       break;
-//     case Actions::LongPress:
-//       displayApp.PushMessage(Applications::Display::Messages::ButtonLongPressed);
-//       break;
-//     case Actions::LongerPress:
-//       displayApp.PushMessage(Applications::Display::Messages::ButtonLongerPressed);
-//       break;
-//     default:
-//       return;
-//   }
+  switch (action) {
+    case Actions::Click:
+      // If the first action after fast wakeup is a click, it should be ignored.
+      if (!fastWakeUpDone) {
+        displayApp.PushMessage(Applications::Display::Messages::ButtonPushed);
+      }
+      break;
+    case Actions::DoubleClick:
+      displayApp.PushMessage(Applications::Display::Messages::ButtonDoubleClicked);
+      break;
+    case Actions::LongPress:
+      displayApp.PushMessage(Applications::Display::Messages::ButtonLongPressed);
+      break;
+    case Actions::LongerPress:
+      displayApp.PushMessage(Applications::Display::Messages::ButtonLongerPressed);
+      break;
+    default:
+      return;
+  }
 
-//   fastWakeUpDone = false;
-// }
+  fastWakeUpDone = false;
+}
 
-// void SystemTask::PushMessage(System::Messages msg) {
-//   if (in_isr()) {
-//     BaseType_t xHigherPriorityTaskWoken = pdFALSE;
-//     xQueueSendFromISR(systemTasksMsgQueue, &msg, &xHigherPriorityTaskWoken);
-//     portYIELD_FROM_ISR(xHigherPriorityTaskWoken);
-//   } else {
-//     xQueueSend(systemTasksMsgQueue, &msg, portMAX_DELAY);
-//   }
-// }
+void SystemTask::PushMessage(System::Messages msg) {
+  if (k_is_in_isr()) {
+    // BaseType_t xHigherPriorityTaskWoken = pdFALSE;
+    // xQueueSendFromISR(systemTasksMsgQueue, &msg, &xHigherPriorityTaskWoken);
+    // portYIELD_FROM_ISR(xHigherPriorityTaskWoken);
+    (void)k_msgq_put(&systemTasksMsgQueue, &msg, K_NO_WAIT);
+  } else {
+    // xQueueSend(systemTasksMsgQueue, &msg, portMAX_DELAY);
+    (void)k_msgq_put(&systemTasksMsgQueue, &msg, K_FOREVER);
+  }
+}

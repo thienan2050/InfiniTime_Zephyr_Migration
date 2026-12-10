@@ -1,22 +1,27 @@
 #pragma once
+
+#include <zephyr/kernel.h>
+#include <zephyr/device.h>
+#include <zephyr/drivers/gpio.h>
 // #include <FreeRTOS.h>
 // #include <queue.h>
-//#include <task.h>
+// #include <task.h>
 #include <memory>
 #include <systemtask/Messages.h>
 #include "displayapp/apps/Apps.h"
-#include "displayapp/LittleVgl.h"
+// #include "displayapp/LittleVgl.h"
 // #include "displayapp/TouchEvents.h"
-#include "components/brightness/BrightnessController.h"
+// #include "components/brightness/BrightnessController.h"
 // #include "components/motor/MotorController.h"
-#include "components/firmwarevalidator/FirmwareValidator.h"
+// #include "components/firmwarevalidator/FirmwareValidator.h"
 // #include "components/settings/Settings.h"
 #include "displayapp/screens/Screen.h"
-#include "components/timer/Timer.h"
-#include "components/alarm/AlarmController.h"
-#include "touchhandler/TouchHandler.h"
+// #include "components/timer/Timer.h"
+// #include "components/stopwatch/StopWatchController.h"
+// #include "components/alarm/AlarmController.h"
+// #include "touchhandler/TouchHandler.h"
 
-// #include "displayapp/Messages.h"
+#include "displayapp/Messages.h"
 #include "BootErrors.h"
 
 #include "utility/StaticStack.h"
@@ -25,22 +30,22 @@
 namespace Pinetime {
 
   namespace Drivers {
-    // class St7789;
-    // class Cst816S;
-    // class Watchdog;
+    class St7789;
+    class Cst816S;
+    class Watchdog;
   }
 
-  // namespace Controllers {
-    // class Settings;
-    // class Battery;
-    // class Ble;
-    //class DateTime;
-    // class NotificationManager;
-    // class HeartRateController;
-    // class MotionController;
-    // class TouchHandler;
-    // class SimpleWeatherService;
-  // }
+  namespace Controllers {
+    class Settings;
+    class Battery;
+    class Ble;
+    class DateTime;
+    class NotificationManager;
+    class HeartRateController;
+    class MotionController;
+    class TouchHandler;
+    class SimpleWeatherService;
+  }
 
   namespace System {
     class SystemTask;
@@ -52,27 +57,29 @@ namespace Pinetime {
       enum class States { Idle, Running, AOD };
       enum class FullRefreshDirections { None, Up, Down, Left, Right, LeftAnim, RightAnim };
 
-      DisplayApp(Drivers::St7789& lcd,
-                 //const Drivers::Cst816S&,
-                 //const Controllers::Battery& batteryController,
-                 //const Controllers::Ble& bleController,
-                 Controllers::DateTime& dateTimeController,
-                 //const Drivers::Watchdog& watchdog,
-                 //Pinetime::Controllers::NotificationManager& notificationManager,
-                 //Pinetime::Controllers::HeartRateController& heartRateController,
-                 Controllers::Settings& settingsController,
-                 //Pinetime::Controllers::MotorController& motorController,
-                 //Pinetime::Controllers::MotionController& motionController,
-                 //Pinetime::Controllers::AlarmController& alarmController,
-                 Pinetime::Controllers::BrightnessController& brightnessController,
-                 //Pinetime::Controllers::TouchHandler& touchHandler,
-                 Pinetime::Controllers::FS& filesystem
-                 //Pinetime::Drivers::SpiNorFlash& spiNorFlash
-                 );
+      DisplayApp(
+                //  Drivers::St7789& lcd,
+                //  const Drivers::Cst816S&,
+                //  const Controllers::Battery& batteryController,
+                //  const Controllers::Ble& bleController,
+                //  Controllers::DateTime& dateTimeController,
+                //  const Drivers::Watchdog& watchdog,
+                //  Pinetime::Controllers::NotificationManager& notificationManager,
+                //  Pinetime::Controllers::HeartRateController& heartRateController,
+                //  Controllers::Settings& settingsController,
+                //  Pinetime::Controllers::MotorController& motorController,
+                //  Pinetime::Controllers::MotionController& motionController,
+                //  Pinetime::Controllers::StopWatchController& stopWatchController,
+                //  Pinetime::Controllers::AlarmController& alarmController,
+                //  Pinetime::Controllers::BrightnessController& brightnessController,
+                //  Pinetime::Controllers::TouchHandler& touchHandler,
+                //  Pinetime::Controllers::FS& filesystem,
+                //  Pinetime::Drivers::SpiNorFlash& spiNorFlash
+                );
       void Start(System::BootErrors error);
-      //void PushMessage(Display::Messages msg);
+      void PushMessage(Display::Messages msg);
 
-      void StartApp(Apps app, DisplayApp::FullRefreshDirections direction);
+      // void StartApp(Apps app, DisplayApp::FullRefreshDirections direction);
 
       void SetFullRefresh(FullRefreshDirections direction);
 
@@ -82,51 +89,59 @@ namespace Pinetime {
       // void Register(Pinetime::Controllers::NavigationService* NavigationService);
 
     private:
-      Pinetime::Drivers::St7789& lcd;
-      //const Pinetime::Drivers::Cst816S& touchPanel;
-      //const Pinetime::Controllers::Battery& batteryController;
-      //const Pinetime::Controllers::Ble& bleController;
-      Pinetime::Controllers::DateTime& dateTimeController;
-      //const Pinetime::Drivers::Watchdog& watchdog;
+      // Pinetime::Drivers::St7789& lcd;
+      // const Pinetime::Drivers::Cst816S& touchPanel;
+      // const Pinetime::Controllers::Battery& batteryController;
+      // const Pinetime::Controllers::Ble& bleController;
+      // Pinetime::Controllers::DateTime& dateTimeController;
+      // const Pinetime::Drivers::Watchdog& watchdog;
       Pinetime::System::SystemTask* systemTask = nullptr;
-      //Pinetime::Controllers::NotificationManager& notificationManager;
-      //Pinetime::Controllers::HeartRateController& heartRateController;
-      Pinetime::Controllers::Settings& settingsController;
-      //Pinetime::Controllers::MotorController& motorController;
-      //Pinetime::Controllers::MotionController& motionController;
-      //Pinetime::Controllers::AlarmController& alarmController;
-      Pinetime::Controllers::BrightnessController& brightnessController;
-      //Pinetime::Controllers::TouchHandler& touchHandler;
-      Pinetime::Controllers::FS& filesystem;
-      //Pinetime::Drivers::SpiNorFlash& spiNorFlash;
+      // Pinetime::Controllers::NotificationManager& notificationManager;
+      // Pinetime::Controllers::HeartRateController& heartRateController;
+      // Pinetime::Controllers::Settings& settingsController;
+      // Pinetime::Controllers::MotorController& motorController;
+      // Pinetime::Controllers::MotionController& motionController;
+      // Pinetime::Controllers::StopWatchController& stopWatchController;
+      // Pinetime::Controllers::AlarmController& alarmController;
+      // Pinetime::Controllers::BrightnessController& brightnessController;
+      // Pinetime::Controllers::TouchHandler& touchHandler;
+      // Pinetime::Controllers::FS& filesystem;
+      // Pinetime::Drivers::SpiNorFlash& spiNorFlash;
 
-      Pinetime::Controllers::FirmwareValidator validator;
-      Pinetime::Components::LittleVgl lvgl;
-      Pinetime::Controllers::Timer timer;
+      // Pinetime::Controllers::FirmwareValidator validator;
+      // Pinetime::Components::LittleVgl lvgl;
+      // Pinetime::Controllers::Timer timer;
 
       AppControllers controllers;
-      //Replace by Zephyr OS: TaskHandle_t taskHandle;
+      // TaskHandle_t taskHandle;
 
       States state = States::Running;
-      //Replace by Zephyr OS: QueueHandle_t msgQueue;
+      // QueueHandle_t msgQueue;
+
+      const struct device* lcd = nullptr;
+      struct gpio_dt_spec blLow = GPIO_DT_SPEC_GET(DT_ALIAS(backlightlow), gpios);
+      struct gpio_dt_spec blMid = GPIO_DT_SPEC_GET(DT_ALIAS(backlightmid), gpios);
+      struct gpio_dt_spec blHigh = GPIO_DT_SPEC_GET(DT_ALIAS(backlighthigh), gpios);
 
       static constexpr uint8_t queueSize = 10;
-      static constexpr uint8_t itemSize = 1;
-
+      static inline uint8_t displayBuffer[queueSize * sizeof(Pinetime::Applications::Display::Messages)] __aligned(4);
+      struct k_msgq msgQueue;
+      struct k_thread displayAppStartThread;
       std::unique_ptr<Screens::Screen> currentScreen;
 
       Apps currentApp = Apps::None;
       Apps returnToApp = Apps::None;
-      FullRefreshDirections returnDirection = FullRefreshDirections::None;
-      TouchEvents returnTouchEvent = TouchEvents::None;
+      // FullRefreshDirections returnDirection = FullRefreshDirections::None;
+      // TouchEvents returnTouchEvent = TouchEvents::None;
 
-      //TouchEvents GetGesture();
-      static void Process(void* instance);
+      // TouchEvents GetGesture();
+      // static void Process(void* instance);
+      static void Process(void* instance, void* noUsedParam1, void* noUsedParam2);
       void Init();
       void Refresh();
       void LoadNewScreen(Apps app, DisplayApp::FullRefreshDirections direction);
       void LoadScreen(Apps app, DisplayApp::FullRefreshDirections direction);
-      //void PushMessageToSystemTask(Pinetime::System::Messages message);
+      // void PushMessageToSystemTask(Pinetime::System::Messages message);
 
       Apps nextApp = Apps::None;
       DisplayApp::FullRefreshDirections nextDirection;
@@ -137,14 +152,14 @@ namespace Pinetime {
       Utility::StaticStack<Apps, returnAppStackSize> returnAppStack;
       Utility::StaticStack<FullRefreshDirections, returnAppStackSize> appStackDirections;
 
-      // bool isDimmed = false;
+      bool isDimmed = false;
 
-      //TickType_t CalculateSleepTime();
-      // TickType_t alwaysOnFrameCount;
-      // TickType_t alwaysOnStartTime;
-      // // If this is to be changed, make sure the actual always on refresh rate is changed
-      // // by configuring the LCD refresh timings
-      // static constexpr uint32_t alwaysOnRefreshPeriod = 500;
+      uint32_t CalculateSleepTime();
+      uint32_t alwaysOnFrameCount;
+      uint32_t alwaysOnStartTime;
+      // If this is to be changed, make sure the actual always on refresh rate is changed
+      // by configuring the LCD refresh timings
+      static constexpr uint32_t alwaysOnRefreshPeriod = 500;
     };
   }
 }
