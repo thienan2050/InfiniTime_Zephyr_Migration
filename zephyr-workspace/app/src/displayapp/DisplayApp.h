@@ -62,7 +62,7 @@ namespace Pinetime {
                 //  const Drivers::Cst816S&,
                 //  const Controllers::Battery& batteryController,
                 //  const Controllers::Ble& bleController,
-                //  Controllers::DateTime& dateTimeController,
+                 Controllers::DateTime& dateTimeController
                 //  const Drivers::Watchdog& watchdog,
                 //  Pinetime::Controllers::NotificationManager& notificationManager,
                 //  Pinetime::Controllers::HeartRateController& heartRateController,
@@ -93,7 +93,7 @@ namespace Pinetime {
       // const Pinetime::Drivers::Cst816S& touchPanel;
       // const Pinetime::Controllers::Battery& batteryController;
       // const Pinetime::Controllers::Ble& bleController;
-      // Pinetime::Controllers::DateTime& dateTimeController;
+      Pinetime::Controllers::DateTime& dateTimeController;
       // const Pinetime::Drivers::Watchdog& watchdog;
       Pinetime::System::SystemTask* systemTask = nullptr;
       // Pinetime::Controllers::NotificationManager& notificationManager;
@@ -141,7 +141,7 @@ namespace Pinetime {
       void Refresh();
       void LoadNewScreen(Apps app, DisplayApp::FullRefreshDirections direction);
       void LoadScreen(Apps app, DisplayApp::FullRefreshDirections direction);
-      // void PushMessageToSystemTask(Pinetime::System::Messages message);
+      void PushMessageToSystemTask(Pinetime::System::Messages message);
 
       Apps nextApp = Apps::None;
       DisplayApp::FullRefreshDirections nextDirection;

@@ -7,7 +7,7 @@
 #include <optional>
 #include "displayapp/screens/Screen.h"
 #include "displayapp/Controllers.h"
-// #include "components/datetime/DateTimeController.h"
+#include "components/datetime/DateTimeController.h"
 // #include "components/ble/SimpleWeatherService.h"
 // #include "components/ble/BleController.h"
 // #include "displayapp/widgets/StatusIcons.h"
@@ -32,7 +32,7 @@ namespace Pinetime {
       class WatchFaceDigital : public Screen {
       public:
         WatchFaceDigital(
-                        //  Controllers::DateTime& dateTimeController,
+                         Controllers::DateTime& dateTimeController
                         //  const Controllers::Battery& batteryController,
                         //  const Controllers::Ble& bleController,
                         //  const Controllers::AlarmController& alarmController,
@@ -69,7 +69,7 @@ namespace Pinetime {
         lv_obj_t * ui_dot = nullptr;
 
 
-        // Controllers::DateTime& dateTimeController;
+        Controllers::DateTime& dateTimeController;
         // Controllers::NotificationManager& notificationManager;
         // Controllers::Settings& settingsController;
         // Controllers::HeartRateController& heartRateController;
@@ -89,7 +89,7 @@ namespace Pinetime {
 
       static Screens::Screen* Create(AppControllers& controllers) {
         return new Screens::WatchFaceDigital(
-                                            //  controllers.dateTimeController,
+                                             controllers.dateTimeController
                                             //  controllers.batteryController,
                                             //  controllers.bleController,
                                             //  controllers.alarmController,

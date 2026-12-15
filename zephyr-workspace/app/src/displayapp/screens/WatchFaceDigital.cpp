@@ -1061,7 +1061,7 @@ namespace {
   }
 }
 
-WatchFaceDigital::WatchFaceDigital() {
+WatchFaceDigital::WatchFaceDigital(Controllers::DateTime& dateTimeController) : dateTimeController(dateTimeController) {
 
 
   ui_watch_analog = lv_obj_create(lv_screen_active());
@@ -1155,50 +1155,95 @@ WatchFaceDigital::~WatchFaceDigital() {
   }
   lv_obj_clean(lv_screen_active());
 }
-void WatchFaceDigital::Refresh() {
-    static bool initialized = false;
-    static uint32_t last_tick_ms = 0;
-    /* Initial simulated timestamp: 23:50:00 */
-    static uint64_t sim_ms_total = (23ULL * 3600ULL + 50ULL * 60ULL + 0ULL) * 1000ULL;
+// void WatchFaceDigital::Refresh() {
+//     static bool initialized = false;
+//     static uint32_t last_tick_ms = 0;
+//     /* Initial simulated timestamp: 23:50:00 */
+//     static uint64_t sim_ms_total = (23ULL * 3600ULL + 50ULL * 60ULL + 0ULL) * 1000ULL;
 
-    /* 1 = real-time speed; increase (e.g., 60, 600) to fast-forward minute/hour hands */
-    constexpr uint32_t TIME_SCALE = 1U;
+//     /* 1 = real-time speed; increase (e.g., 60, 600) to fast-forward minute/hour hands */
+//     constexpr uint32_t TIME_SCALE = 1U;
+//     constexpr uint64_t TWELVE_HOURS_MS = 12ULL * 3600ULL * 1000ULL;
+
+//     // currentDateTime = std::chrono::time_point_cast<std::chrono::minutes>(dateTimeController.CurrentDateTime());
+
+//     uint32_t now_tick = lv_tick_get();
+//     if (!initialized) {
+//         last_tick_ms = now_tick;
+//         initialized = true;
+//     }
+
+//     /* Calculate elapsed LVGL tick time since the last refresh */
+//     uint32_t elapsed_real_ms = now_tick - last_tick_ms;
+//     last_tick_ms = now_tick;
+
+//     /* Clamp delta to avoid large jumps after pauses or debugger halts */
+//     if (elapsed_real_ms > 5000U) {
+//         elapsed_real_ms = 5000U;
+//     }
+
+//     /* Advance simulated clock time */
+//     sim_ms_total += static_cast<uint64_t>(elapsed_real_ms) * TIME_SCALE;
+
+//     /* Extract second, minute, and sub-second millisecond components within a 12-hour cycle */
+//     uint32_t cycle_ms = static_cast<uint32_t>(sim_ms_total % TWELVE_HOURS_MS);
+//     uint32_t sec_part = cycle_ms / 1000U;
+//     uint32_t ms_in_sec = cycle_ms % 1000U;
+//     uint32_t sec = sec_part % 60U;
+//     uint32_t min = (sec_part / 60U) % 60U;
+
+//     /* Rotation angles in 0.1-degree units (3600 = 360 degrees) */
+//     int32_t rotn_sec = static_cast<int32_t>(sec * 60U) +
+//                        static_cast<int32_t>((ms_in_sec * 60U) / 1000U);
+//     int32_t rotn_min = static_cast<int32_t>(min * 60U) + (rotn_sec / 60);
+//     int32_t rotn_hour = static_cast<int32_t>((cycle_ms * 3600ULL) / TWELVE_HOURS_MS);
+
+//     /* Apply rotations to clock hand image widgets if initialized */
+//     if (ui_sec != nullptr) {
+//         lv_image_set_rotation(ui_sec, rotn_sec);
+//     }
+//     if (ui_min != nullptr) {
+//         lv_image_set_rotation(ui_min, rotn_min);
+//     }
+//     if (ui_hour != nullptr) {
+//         lv_image_set_rotation(ui_hour, rotn_hour);
+//     }
+// }
+
+void WatchFaceDigital::Refresh() {
     constexpr uint64_t TWELVE_HOURS_MS = 12ULL * 3600ULL * 1000ULL;
 
-    // currentDateTime = std::chrono::time_point_cast<std::chrono::minutes>(dateTimeController.CurrentDateTime());
+    const uint8_t hour24 = dateTimeController.Hours();
+    const uint8_t min    = dateTimeController.Minutes();
+    const uint8_t sec    = dateTimeController.Seconds();
+    const uint16_t hour12 = static_cast<uint16_t>(hour24 % 12U);
 
-    uint32_t now_tick = lv_tick_get();
-    if (!initialized) {
-        last_tick_ms = now_tick;
-        initialized = true;
+    // Nội suy phần mili-giây bên trong giây hiện tại để kim quay mượt giữa các lần đọc Seconds()
+    static uint8_t last_sec = 255U;
+    static uint32_t sec_start_tick_ms = 0U;
+    const uint32_t now_tick = lv_tick_get();
+
+    if (sec != last_sec) {
+        last_sec = sec;
+        sec_start_tick_ms = now_tick;
     }
 
-    /* Calculate elapsed LVGL tick time since the last refresh */
-    uint32_t elapsed_real_ms = now_tick - last_tick_ms;
-    last_tick_ms = now_tick;
-
-    /* Clamp delta to avoid large jumps after pauses or debugger halts */
-    if (elapsed_real_ms > 5000U) {
-        elapsed_real_ms = 5000U;
+    uint32_t ms_in_sec = now_tick - sec_start_tick_ms;
+    if (ms_in_sec >= 1000U) {
+        ms_in_sec = 999U;
     }
 
-    /* Advance simulated clock time */
-    sim_ms_total += static_cast<uint64_t>(elapsed_real_ms) * TIME_SCALE;
-
-    /* Extract second, minute, and sub-second millisecond components within a 12-hour cycle */
-    uint32_t cycle_ms = static_cast<uint32_t>(sim_ms_total % TWELVE_HOURS_MS);
-    uint32_t sec_part = cycle_ms / 1000U;
-    uint32_t ms_in_sec = cycle_ms % 1000U;
-    uint32_t sec = sec_part % 60U;
-    uint32_t min = (sec_part / 60U) % 60U;
+    const uint32_t cycle_ms =
+        (static_cast<uint32_t>(hour12) * 3600U +
+         static_cast<uint32_t>(min) * 60U +
+         static_cast<uint32_t>(sec)) * 1000U + ms_in_sec;
 
     /* Rotation angles in 0.1-degree units (3600 = 360 degrees) */
-    int32_t rotn_sec = static_cast<int32_t>(sec * 60U) +
-                       static_cast<int32_t>((ms_in_sec * 60U) / 1000U);
-    int32_t rotn_min = static_cast<int32_t>(min * 60U) + (rotn_sec / 60);
-    int32_t rotn_hour = static_cast<int32_t>((cycle_ms * 3600ULL) / TWELVE_HOURS_MS);
+    const int32_t rotn_sec  = static_cast<int32_t>(sec) * 60 +
+                              static_cast<int32_t>((ms_in_sec * 60U) / 1000U);
+    const int32_t rotn_min  = static_cast<int32_t>(min) * 60 + (rotn_sec / 60);
+    const int32_t rotn_hour = static_cast<int32_t>((static_cast<uint64_t>(cycle_ms) * 3600ULL) / TWELVE_HOURS_MS);
 
-    /* Apply rotations to clock hand image widgets if initialized */
     if (ui_sec != nullptr) {
         lv_image_set_rotation(ui_sec, rotn_sec);
     }

@@ -26,7 +26,7 @@
 // #include "components/ble/NotificationManager.h"
 // #include "components/brightness/BrightnessController.h"
 // #include "components/motor/MotorController.h"
-// #include "components/datetime/DateTimeController.h"
+#include "components/datetime/DateTimeController.h"
 // #include "components/heartrate/HeartRateController.h"
 // #include "components/stopwatch/StopWatchController.h"
 // #include "components/fs/FS.h"
@@ -58,12 +58,13 @@ static struct gpio_callback homeButton_cb_data;
 /*static APIs - Timer expiry for ISR*/
 static void powerPresentTimerExpiry(struct k_timer *timer);
 static void homeButtonTimerExpiry(struct k_timer *timer);
+Pinetime::Controllers::DateTime dateTimeController {};
 Pinetime::Applications::DisplayApp displayApp{
                                             //   lcd,
                                             //   touchPanel,
                                             //   batteryController,
                                             //   bleController,
-                                            //   dateTimeController,
+                                              dateTimeController
                                             //   watchdog,
                                             //   notificationManager,
                                             //   heartRateController,
@@ -79,7 +80,7 @@ Pinetime::Applications::DisplayApp displayApp{
 };
 static Pinetime::Controllers::ButtonHandler buttonHandler;
 
-Pinetime::System::SystemTask systemTask(displayApp,buttonHandler);
+Pinetime::System::SystemTask systemTask(dateTimeController, displayApp,buttonHandler);
 
 /*Timer for power charger and home button*/
 K_TIMER_DEFINE(powerPresentTimer, powerPresentTimerExpiry, NULL);

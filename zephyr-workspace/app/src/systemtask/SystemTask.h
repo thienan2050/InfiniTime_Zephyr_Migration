@@ -67,7 +67,7 @@ namespace Pinetime {
                  //Drivers::Cst816S& touchPanel,
                  //Controllers::Battery& batteryController,
                  //Controllers::Ble& bleController,
-                //  Controllers::DateTime& dateTimeController,
+                 Controllers::DateTime& dateTimeController,
                  //Controllers::AlarmController& alarmController,
                  //Drivers::Watchdog& watchdog,
                  //Pinetime::Controllers::NotificationManager& notificationManager,
@@ -112,7 +112,7 @@ namespace Pinetime {
       //Pinetime::Controllers::Battery& batteryController;
       
       // Pinetime::Controllers::Ble& bleController;
-      // Pinetime::Controllers::DateTime& dateTimeController;
+      Pinetime::Controllers::DateTime& dateTimeController;
       //Pinetime::Controllers::AlarmController& alarmController;
       // QueueHandle_t systemTasksMsgQueue;
       // Pinetime::Drivers::Watchdog& watchdog;

@@ -13,7 +13,7 @@
 // #include "displayapp/screens/Alarm.h"
 // #include "components/battery/BatteryController.h"
 // #include "components/ble/BleController.h"
-// #include "components/datetime/DateTimeController.h"
+#include "components/datetime/DateTimeController.h"
 // #include "components/ble/NotificationManager.h"
 // #include "components/motion/MotionController.h"
 // #include "components/motor/MotorController.h"
@@ -93,7 +93,7 @@ DisplayApp::DisplayApp(
                       //  const Drivers::Cst816S& touchPanel,
                       //  const Controllers::Battery& batteryController,
                       //  const Controllers::Ble& bleController,
-                      //  Controllers::DateTime& dateTimeController,
+                       Controllers::DateTime& dateTimeController
                       //  const Drivers::Watchdog& watchdog,
                       //  Pinetime::Controllers::NotificationManager& notificationManager,
                       //  Pinetime::Controllers::HeartRateController& heartRateController,
@@ -107,12 +107,12 @@ DisplayApp::DisplayApp(
                       //  Pinetime::Controllers::FS& filesystem,
                       //  Pinetime::Drivers::SpiNorFlash& spiNorFlash
                       )
-  // : 
+  : 
     // lcd {lcd},
     // touchPanel {touchPanel},
     // batteryController {batteryController},
     // bleController {bleController},
-    // dateTimeController {dateTimeController},
+    dateTimeController {dateTimeController},
     // watchdog {watchdog},
     // notificationManager {notificationManager},
     // heartRateController {heartRateController},
@@ -127,9 +127,10 @@ DisplayApp::DisplayApp(
     // spiNorFlash {spiNorFlash},
     // lvgl {lcd, filesystem},
     // timer(this, TimerCallback),
-    // controllers {batteryController,
+    controllers {
+    //              batteryController,
     //              bleController,
-    //              dateTimeController,
+                 dateTimeController
     //              notificationManager,
     //              heartRateController,
     //              settingsController,
@@ -145,7 +146,8 @@ DisplayApp::DisplayApp(
     //              this,
     //              lvgl,
     //              nullptr,
-    //              nullptr} 
+    //              nullptr
+    } 
 {
 }
 
@@ -212,7 +214,7 @@ void DisplayApp::Init() {
 
   gpio_pin_set_dt(&blLow, 1);
   gpio_pin_set_dt(&blMid, 1);
-  gpio_pin_set_dt(&blHigh, 1);
+  gpio_pin_set_dt(&blHigh, 0);
 
   lv_timer_handler();
   display_blanking_off(lcd);
@@ -359,14 +361,14 @@ void DisplayApp::Refresh() {
       }
       queueTimeout = lv_task_handler();
 
-      if (!systemTask->IsSleepDisabled() && IsPastDimTime()) {
+      if(!systemTask->IsSleepDisabled()) {
         if (!isDimmed) {
           isDimmed = true;
           // brightnessController.Set(Controllers::BrightnessController::Levels::Low);
         }
         // if (IsPastSleepTime() && uxQueueMessagesWaiting(msgQueue) == 0) {
         if (IsPastSleepTime() && k_msgq_num_used_get(&msgQueue) == 0U) {
-          // PushMessageToSystemTask(System::Messages::GoToSleep);
+          PushMessageToSystemTask(System::Messages::GoToSleep);
           // Can't set state to Idle here, something may send
           // DisableSleeping before this GoToSleep arrives
           // Instead we check we have no messages queued before sending GoToSleep
@@ -396,71 +398,81 @@ void DisplayApp::Refresh() {
     (queueTimeout == UINT32_MAX) ? K_FOREVER : K_TICKS(queueTimeout);
   if (k_msgq_get(&msgQueue, &msg, zephyrTimeout) == 0){
     switch (msg) {
-      // case Messages::GoToSleep:
-      // case Messages::GoToAOD:
+      case Messages::GoToSleep:
+      case Messages::GoToAOD:
         // Checking if SystemTask is sleeping is purely an optimisation.
         // If it's no longer sleeping since it sent GoToSleep, it has
         // cancelled the sleep and transitioned directly from
         // GoingToSleep->Running, so we are about to receive GoToRunning
         // and can ignore this message. If it wasn't ignored, DisplayApp
         // would go to sleep and then immediately re-wake
-      //   if (state != States::Running || !systemTask->IsSleeping()) {
-      //     break;
-      //   }
-      //   while (brightnessController.Level() != Controllers::BrightnessController::Levels::Low) {
-      //     brightnessController.Lower();
-      //     vTaskDelay(100);
-      //   }
-      //   // Turn brightness down (or set to AlwaysOn mode)
-      //   if (msg == Messages::GoToAOD) {
-      //     brightnessController.Set(Controllers::BrightnessController::Levels::AlwaysOn);
-      //   } else {
-      //     brightnessController.Set(Controllers::BrightnessController::Levels::Off);
-      //   }
-      //   // Since the active screen is not really an app, go back to Clock.
-      //   if (currentApp == Apps::Launcher || currentApp == Apps::Notifications || currentApp == Apps::QuickSettings ||
-      //       currentApp == Apps::Settings) {
-      //     LoadScreen(Apps::Clock, DisplayApp::FullRefreshDirections::None);
-      //     // Wait for the clock app to load before moving on.
-      //     while (!lv_task_handler()) {
-      //     };
-      //   }
-      //   // Clear any ongoing touch pressed events
-      //   // Without this LVGL gets stuck in the pressed state and will keep refreshing the
-      //   // display activity timer causing the screen to never sleep after timeout
-      //   lvgl.ClearTouchState();
-      //   if (msg == Messages::GoToAOD) {
-      //     lcd.LowPowerOn();
-      //     // Record idle entry time
-      //     alwaysOnFrameCount = 0;
-      //     alwaysOnStartTime = xTaskGetTickCount();
-      //     PushMessageToSystemTask(Pinetime::System::Messages::OnDisplayTaskAOD);
-      //     state = States::AOD;
-      //   } else {
-      //     lcd.Sleep();
-      //     PushMessageToSystemTask(Pinetime::System::Messages::OnDisplayTaskSleeping);
-      //     state = States::Idle;
-      //   }
-      //   break;
+        if (state != States::Running || !systemTask->IsSleeping()) {
+          break;
+        }
+        // while (brightnessController.Level() != Controllers::BrightnessController::Levels::Low) {
+        //   brightnessController.Lower();
+        //   vTaskDelay(100);
+        // }
+        // Turn brightness down (or set to AlwaysOn mode)
+        // if (msg == Messages::GoToAOD) {
+        //   brightnessController.Set(Controllers::BrightnessController::Levels::AlwaysOn);
+        // } else {
+        //   brightnessController.Set(Controllers::BrightnessController::Levels::Off);
+        // }
+        // Since the active screen is not really an app, go back to Clock.
+        if (currentApp == Apps::Launcher || currentApp == Apps::Notifications || currentApp == Apps::QuickSettings ||
+            currentApp == Apps::Settings) {
+          LoadScreen(Apps::Clock, DisplayApp::FullRefreshDirections::None);
+          // Wait for the clock app to load before moving on.
+          // while (!lv_task_handler()) {
+          // };
+          lv_refr_now(lv_display_get_default());
+        }
+        // Clear any ongoing touch pressed events
+        // Without this LVGL gets stuck in the pressed state and will keep refreshing the
+        // display activity timer causing the screen to never sleep after timeout
+        // lvgl.ClearTouchState();
+        if (msg == Messages::GoToAOD) {
+          // lcd.LowPowerOn();
+          // Record idle entry time
+          // alwaysOnFrameCount = 0;
+          // alwaysOnStartTime = xTaskGetTickCount();
+          // PushMessageToSystemTask(Pinetime::System::Messages::OnDisplayTaskAOD);
+          // state = States::AOD;
+        } else {
+          // lcd.Sleep();
+          display_blanking_on(lcd);
+          gpio_pin_set_dt(&blLow, 0);
+          gpio_pin_set_dt(&blMid, 0);
+          gpio_pin_set_dt(&blHigh, 0);
+          PushMessageToSystemTask(Pinetime::System::Messages::OnDisplayTaskSleeping);
+          state = States::Idle;
+        }
+        break;
       // case Messages::NotifyDeviceActivity:
       //   lv_disp_trig_activity(nullptr);
       //   break;
-      // case Messages::GoToRunning:
-      //   // If SystemTask is sleeping, the GoToRunning message is old
-      //   // and must be ignored. Otherwise DisplayApp will use SPI
-      //   // that is powered down and cause bad behaviour
-      //   if (state == States::Running || systemTask->IsSleeping()) {
-      //     break;
-      //   }
-      //   if (state == States::AOD) {
-      //     lcd.LowPowerOff();
-      //   } else {
-      //     lcd.Wakeup();
-      //   }
-      //   lv_disp_trig_activity(nullptr);
-      //   ApplyBrightness();
-      //   state = States::Running;
-      //   break;
+      case Messages::GoToRunning:
+        // If SystemTask is sleeping, the GoToRunning message is old
+        // and must be ignored. Otherwise DisplayApp will use SPI
+        // that is powered down and cause bad behaviour
+        if (state == States::Running || systemTask->IsSleeping()) {
+          break;
+        }
+        if (state == States::AOD) {
+          // lcd.LowPowerOff();
+        } else {
+          // lcd.Wakeup();
+          display_blanking_off(lcd);
+          gpio_pin_set_dt(&blLow, 1);
+          gpio_pin_set_dt(&blMid, 1);
+          gpio_pin_set_dt(&blHigh, 0);
+        }
+        // lv_disp_trig_activity(nullptr);
+        lv_display_trigger_activity(nullptr);
+        // ApplyBrightness();
+        state = States::Running;
+        break;
       // case Messages::UpdateBleConnection:
       //   // Only used for recovery firmware
       //   break;
@@ -543,13 +555,13 @@ void DisplayApp::Refresh() {
       // } break;
       case Messages::ButtonPushed:
         printk("Button pushed\n");
-        // if (!currentScreen->OnButtonPushed()) {
-        //   if (currentApp == Apps::Clock) {
-        //     PushMessageToSystemTask(System::Messages::GoToSleep);
-        //   } else {
-        //     LoadPreviousScreen();
-        //   }
-        // }
+        if (!currentScreen->OnButtonPushed()) {
+          if (currentApp == Apps::Clock) {
+            PushMessageToSystemTask(System::Messages::GoToSleep);
+          } else {
+            LoadPreviousScreen();
+          }
+        }
         break;
       case Messages::ButtonLongPressed:
         // if (currentApp != Apps::Clock) {
@@ -831,11 +843,11 @@ void DisplayApp::SetFullRefresh(DisplayApp::FullRefreshDirections direction) {
   }
 }
 
-// void DisplayApp::PushMessageToSystemTask(Pinetime::System::Messages message) {
-//   if (systemTask != nullptr) {
-//     systemTask->PushMessage(message);
-//   }
-// }
+void DisplayApp::PushMessageToSystemTask(Pinetime::System::Messages message) {
+  if (systemTask != nullptr) {
+    systemTask->PushMessage(message);
+  }
+}
 
 void DisplayApp::Register(Pinetime::System::SystemTask* systemTask) {
   this->systemTask = systemTask;

@@ -12,7 +12,7 @@ namespace Pinetime {
   namespace Controllers {
     // class Battery;
     // class Ble;
-    // class DateTime;
+    class DateTime;
     // class NotificationManager;
     // class HeartRateController;
     // class Settings;
@@ -36,7 +36,7 @@ namespace Pinetime {
     struct AppControllers {
       // const Pinetime::Controllers::Battery& batteryController;
       // const Pinetime::Controllers::Ble& bleController;
-      // Pinetime::Controllers::DateTime& dateTimeController;
+      Pinetime::Controllers::DateTime& dateTimeController;
       // Pinetime::Controllers::NotificationManager& notificationManager;
       // Pinetime::Controllers::HeartRateController& heartRateController;
       // Pinetime::Controllers::Settings& settingsController;

@@ -12,6 +12,7 @@ target_include_directories(app PRIVATE
     src/buttonhandler
     src/touchhandler
     src/components
+    src/components/date
     src/displayapp
     src/utility
     src/displayapp/screens
@@ -29,6 +30,7 @@ target_sources(app PRIVATE
     src/systemtask/SystemTask.cpp
     src/buttonhandler/ButtonHandler.cpp
     # src/components/settings/Settings.cpp
+    src/components/datetime/DateTimeController.cpp
     src/displayapp/DisplayApp.cpp
     src/displayapp/screens/Error.cpp
     src/displayapp/screens/WatchFaceDigital.cpp

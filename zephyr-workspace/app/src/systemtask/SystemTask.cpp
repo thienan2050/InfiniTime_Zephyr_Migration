@@ -15,7 +15,7 @@
 // #include "drivers/Hrs3300.h"
 // #include "drivers/PinMap.h"
 #include "main.h"
-#include <zephyr/drivers/gpio.h>
+#include "components/datetime/DateTimeController.h"
 // #include "BootErrors.h"
 
 // #include <memory>
@@ -26,27 +26,6 @@ namespace {
   constexpr size_t systemTaskStartStackSize = 1024;
   K_THREAD_STACK_DEFINE(systemTaskStartStack, systemTaskStartStackSize);
 }
-
-// Tạm đặt ngay trên đầu SystemTask.cpp để bypass compile (nhớ xóa khi nối DisplayApp thật)
-// namespace Pinetime::Applications::Display {
-//   enum class Messages {
-//     ButtonPushed,
-//     ButtonDoubleClicked,
-//     ButtonLongPressed,
-//     ButtonLongerPressed,
-//     GoToRunning,
-//     GoToSleep
-//   };
-
-//   struct DummyDisplayApp {
-//     void PushMessage(Messages) {}
-//   };
-// } // namespace Pinetime::Applications::Display
-
-// namespace {
-//   Pinetime::Applications::Display::DummyDisplayApp displayApp;
-// }
-
 
 // namespace {
 //   inline bool in_isr() {
@@ -67,7 +46,7 @@ SystemTask::SystemTask(
                        //Drivers::Cst816S& touchPanel,
                        //Controllers::Battery& batteryController,
                        //Controllers::Ble& bleController,
-                      //  Controllers::DateTime& dateTimeController,
+                       Controllers::DateTime& dateTimeController,
                        //Controllers::AlarmController& alarmController,
                        //Drivers::Watchdog& watchdog,
                        //Pinetime::Controllers::NotificationManager& notificationManager,
@@ -89,7 +68,7 @@ SystemTask::SystemTask(
     // touchPanel {touchPanel},
     //batteryController {batteryController},
     // bleController {bleController},
-    // dateTimeController {dateTimeController},
+    dateTimeController {dateTimeController},
     //alarmController {alarmController},
     // watchdog {watchdog},
     // notificationManager {notificationManager},
@@ -141,9 +120,9 @@ void SystemTask::Start() {
   //   APP_ERROR_HANDLER(NRF_ERROR_NO_MEM);
   // }
   k_msgq_init(&systemTasksMsgQueue, 
-    reinterpret_cast<char*>(systemTasksMsgBuffer), 
-    sizeof(Pinetime::System::Messages), 
-    systemTasksMsgQueueLen);
+              reinterpret_cast<char*>(systemTasksMsgBuffer), 
+              sizeof(Pinetime::System::Messages), 
+              systemTasksMsgQueueLen);
 
   k_tid_t systemTaskStartThreadID = k_thread_create(&systemTaskStartThread, 
                                                     systemTaskStartStack, 
@@ -168,7 +147,6 @@ void SystemTask::Process(void* instance, void* noUsedParam1, void* noUsedParam2)
 }
 
 void SystemTask::Work() {
-  printk("SystemTask::Work() started!\n");
   BootErrors bootError = BootErrors::None;
 
   // watchdog.Setup(7, Drivers::Watchdog::SleepBehaviour::Run, Drivers::Watchdog::HaltBehaviour::Pause);
@@ -196,7 +174,7 @@ void SystemTask::Work() {
   }
    */
   //touchPanel.Init();
-  // dateTimeController.Register(this);
+  dateTimeController.Register(this);
   //batteryController.Register(this);
   //motionSensor.SoftReset();
   //alarmController.Init(this);
@@ -209,7 +187,7 @@ void SystemTask::Work() {
   //motionController.Init(motionSensor.DeviceType());
   //settingsController.Init();
 
-  // displayApp.Register(this);
+  displayApp.Register(this);
   // displayApp.Register(&nimbleController.weather());
   // displayApp.Register(&nimbleController.music());
   // displayApp.Register(&nimbleController.navigation());
@@ -251,16 +229,27 @@ void SystemTask::Work() {
 
   // measureBatteryTimer = xTimerCreate("measureBattery", batteryMeasurementPeriod, pdTRUE, this, MeasureBatteryTimerCallback);
   // xTimerStart(measureBatteryTimer, portMAX_DELAY);
+constexpr int64_t stateUpdatePeriod = 100;
+int64_t lastStateUpdate = k_uptime_get() - stateUpdatePeriod; // Force immediate run
+int64_t elapsed;
 
 #pragma clang diagnostic push
 #pragma ide diagnostic ignored "EndlessLoop"
   while (true) {
-    // vTaskDelay(100);
-    k_msleep(100);
+    elapsed = k_uptime_get() - lastStateUpdate;
+    printk("WaitTime = %lld\n", elapsed); 
+    k_timeout_t waitTime;
+    if(elapsed >= stateUpdatePeriod){
+      waitTime = K_MSEC(0);
+    }
+    else{
+      waitTime = K_MSEC(stateUpdatePeriod - elapsed);
+    }
     //UpdateMotion();
+    
     Messages msg;
     // if (xQueueReceive(systemTasksMsgQueue, &msg, 100) == pdTRUE) {
-    if (k_msgq_get(&systemTasksMsgQueue, &msg, K_MSEC(100)) == 0) {
+    if (k_msgq_get(&systemTasksMsgQueue, &msg, waitTime) == 0) {
       switch (msg) {
         // case Messages::EnableSleeping:
         //   wakeLocksHeld--;
@@ -272,9 +261,9 @@ void SystemTask::Work() {
         // case Messages::GoToRunning:
         //   GoToRunning();
         //   break;
-        // case Messages::GoToSleep:
-        //   GoToSleep();
-        //   break;
+        case Messages::GoToSleep:
+          GoToSleep();
+          break;
         // case Messages::OnNewTime:
         //   if (alarmController.IsEnabled()) {
         //     alarmController.ScheduleAlarm();
@@ -349,22 +338,14 @@ void SystemTask::Work() {
             // This is for faster wakeup, sacrificing special longpress and doubleclick handling while sleeping
             if (IsSleeping()) {
               fastWakeUpDone = true;
-              // GoToRunning();
+              GoToRunning();
               break;
             }
           }
           HandleButtonAction(action);
-          // const char* action_name = button_action_str(action);
-          //   if (action_name != nullptr) {
-          //       printk("Action: %s\n", action_name);
-          //   }
         } break;
         case Messages::HandleButtonTimerEvent: {
           auto action = buttonHandler.HandleEvent(Controllers::ButtonHandler::Events::Timer);
-          // const char* newaction = button_action_str(action);
-          // if (newaction != nullptr) {
-          //       printk("Action: %s\n", newaction);
-          //   }
           HandleButtonAction(action);
         } break;
         // case Messages::OnDisplayTaskSleeping:
@@ -445,22 +426,26 @@ void SystemTask::Work() {
       }
    }
 
-    // if (isBleDiscoveryTimerRunning) {
-    //   if (bleDiscoveryTimer == 0) {
-    //     isBleDiscoveryTimerRunning = false;
-    //     // Services discovery is deferred from 3 seconds to avoid the conflicts between the host communicating with the
-    //     // target and vice-versa. I'm not sure if this is the right way to handle this...
-    //     nimbleController.StartDiscovery();
-    //   } else {
-    //     bleDiscoveryTimer--;
-    //   }
-    // }
-
-    //monitor.Process();
-    // NoInit_BackUpTime = dateTimeController.CurrentDateTime();
-    // if (nrf_gpio_pin_read(PinMap::Button) == 0) {
-    //   watchdog.Reload();
-    // }
+    elapsed = k_uptime_get() - lastStateUpdate;
+    if (elapsed >= stateUpdatePeriod) {
+      // UpdateMotion();
+      // if (isBleDiscoveryTimerRunning) {
+      //   if (bleDiscoveryTimer == 0) {
+      //     isBleDiscoveryTimerRunning = false;
+      //     // Services discovery is deferred from 3 seconds to avoid the conflicts between the host communicating with the
+      //     // target and vice-versa. I'm not sure if this is the right way to handle this...
+      //     nimbleController.StartDiscovery();
+      //   } else {
+      //     bleDiscoveryTimer--;
+      //   }
+      // }
+      // monitor.Process();
+      NoInit_BackUpTime = dateTimeController.CurrentDateTime();
+      // if (nrf_gpio_pin_read(PinMap::Button) == 0) {
+      //   watchdog.Reload();
+      // }
+      lastStateUpdate = k_uptime_get();
+    }
   }
 #pragma clang diagnostic pop
 }
@@ -500,7 +485,7 @@ void SystemTask::GoToSleep() {
   if (IsSleepDisabled()) {
     return;
   }
-  printk("[systemtask] Going to sleep");
+  printk("[systemtask] Going to sleep\n");
   // if (settingsController.GetAlwaysOnDisplay()) {
   //   displayApp.PushMessage(Pinetime::Applications::Display::Messages::GoToAOD);
   // } else {
